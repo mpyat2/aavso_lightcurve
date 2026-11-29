@@ -97,13 +97,19 @@
         <div style="flex:none;font-size:13px">Графіка</div>
         <div>
           <select id="render" title="SVG надійніший, WebGL швидший для дуже великих наборів даних">
-            <option value="auto" selected>Авто (SVG до 15 000 точок)</option>
+            <option value="auto" selected>Авто (SVG ≤ 15 000 точок)</option>
             <option value="svg">SVG</option>
             <option value="webgl">WebGL</option>
           </select>
         </div>
       </div>
       <div class="hint" id="renderHint"></div>
+      <div class="row" style="align-items:center;margin-top:6px">
+        <div style="flex:none;font-size:13px">Шрифт графіка</div>
+        <div><input type="range" id="fontsize" min="10" max="28" step="1" value="13" style="width:100%"></div>
+        <div style="flex:none;font-size:13px;width:44px;text-align:right" id="fontsizeVal">13 px</div>
+      </div>
+      <div class="opts"><label><input type="checkbox" id="optBold"> Жирний шрифт</label></div>
 
       <label>Вісь X</label>
       <div class="seg">
@@ -839,18 +845,65 @@ function plot() {
           { dtickrange: [1, null], value: ".0f" },
         ] };
   Plotly.react("plot", traces, {
-    title: { text: title, font: { size: 15 } },
+    title: { text: title, font: { size: +$("fontsize").value + 3 } },
     margin: { l: 60, r: 20, t: 40, b: 50 },
-    xaxis,
-    yaxis: { title: "Magnitude", autorange: "reversed", zeroline: false },
+    xaxis: { ...xaxis, ...AXIS_STYLE },
+    yaxis: { title: "Magnitude", autorange: "reversed", zeroline: false, ...AXIS_STYLE },
     showlegend: true,   // Plotly hides the legend for a single trace by default
-    legend: { orientation: "h", y: -0.15 },
     hovermode: "closest",
+    font: fontLayout().font, legend: fontLayout().legend,
     // Keep zoom while P/E are tweaked; reset when star, mode or phase range changes.
     uirevision: `${name}|${phaseMode}|${phaseMode ? phStart : jdOff}`,
   }, { responsive: true, displaylogo: false,
-       toImageButtonOptions: { filename: (name || "lightcurve").replace(/\s+/g, "_") + (phaseMode ? "_phase" : "") } });
+       // PNG export at double resolution, so text stays sharp in slides/papers
+       toImageButtonOptions: { filename: (name || "lightcurve").replace(/\s+/g, "_") + (phaseMode ? "_phase" : ""), scale: 2 } })
+    .then(placeLegend);
 }
+
+// ---------- Plot text: size, weight, contrast ----------
+const AXIS_STYLE = { showline: true, linecolor: "#000", linewidth: 1, mirror: true,
+                     ticks: "outside", tickcolor: "#000", automargin: true };
+function fontLayout() {
+  const size = +$("fontsize").value, weight = $("optBold").checked ? "bold" : "normal";
+  return {
+    font: { size, color: "#000", weight },
+    "title.font.size": size + 3,
+    // Horizontal legend under the plot, below the x tick labels and axis title
+    // (their height grows with the font size; ~2.6 × size + gaps, in pixels).
+    legend: { orientation: "h", yanchor: "top", y: -(4.2 * size + 14) / plotAreaHeight(),   // refined by placeLegend()
+              font: { size, color: "#000", weight } },
+  };
+}
+function plotAreaHeight() {
+  const fl = $("plot")._fullLayout;
+  return (fl && fl._size && fl._size.h > 50) ? fl._size.h : Math.max(200, $("plot").clientHeight - 150);
+}
+// Put the legend 8 px below the x-axis title. The legend changes the bottom
+// margin and thus the plot height, so measure and adjust (converges in 1–2 steps).
+let placingLegend = false;
+async function placeLegend() {
+  const gd = $("plot");
+  if (placingLegend || !gd.data) return;
+  placingLegend = true;
+  try {
+    for (let i = 0; i < 4; i++) {
+      const fl = gd._fullLayout, xt = gd.querySelector(".g-xtitle text");
+      if (!fl || !xt || !fl._size.h) break;
+      const plotBottom = gd.getBoundingClientRect().top + fl._size.t + fl._size.h;
+      const y = -(xt.getBoundingClientRect().bottom - plotBottom + 8) / fl._size.h;
+      if (Math.abs(y - fl.legend.y) * fl._size.h < 1) break;
+      await Plotly.relayout(gd, { "legend.y": y });
+    }
+  } finally { placingLegend = false; }
+}
+let legendTimer = null;
+window.addEventListener("resize", () => { clearTimeout(legendTimer); legendTimer = setTimeout(placeLegend, 250); });
+
+function updateFontLabel() { $("fontsizeVal").textContent = $("fontsize").value + " px"; }
+$("fontsize").oninput = $("optBold").onchange = () => {
+  updateFontLabel();
+  if ($("plot").data) Plotly.relayout("plot", fontLayout()).then(placeLegend);   // relayout accepts "title.font.size"
+};
 
 // ---------- Export ----------
 function exportCSV() {
@@ -949,8 +1002,8 @@ $("share").onclick = async () => {
 // Saved on every change and after each load; restored on the next visit.
 // Parameters in the page address take priority over the saved values.
 const SETTINGS_KEY = "aavsoLcSettings";
-const CHECKS = { fainter: "optFainter", discrepant: "optDiscrepant", err: "optErr", hjd: "optHJD", reduced: "optReduced" };
-const FIELDS = { star: "star", obscodes: "obscodes", period: "period", epoch: "epoch", ra: "ra", dec: "dec", phrange: "phrange", pagesize: "pagesize", render: "render" };
+const CHECKS = { fainter: "optFainter", discrepant: "optDiscrepant", err: "optErr", hjd: "optHJD", reduced: "optReduced", bold: "optBold" };
+const FIELDS = { star: "star", obscodes: "obscodes", period: "period", epoch: "epoch", ra: "ra", dec: "dec", phrange: "phrange", pagesize: "pagesize", render: "render", fontsize: "fontsize" };
 let settingsReady = false;   // don't save while restoring
 
 function saveSettings() {
@@ -983,6 +1036,7 @@ function restoreSettings() {
   if (s.xmode === "phase") document.querySelector("input[name=xmode][value=phase]").checked = true;
   if (typeof s.phaseStar === "string") phaseStar = s.phaseStar;   // P/E/RA/Dec belong to this star
   $("obscodes").oninput();
+  updateFontLabel();
   updatePhaseHint(); updateHjdHint();
 }
 

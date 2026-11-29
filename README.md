@@ -169,6 +169,12 @@ Free plan, no server to maintain:
     (hidden by default);
   - **Error bars**.
 - Click legend entries to hide/show individual series.
+- **Plot font** (under *Show*): a slider sets the size of all plot text
+  (10–28 px: tick labels, axis titles, legend, title) and **Bold** makes it
+  bold. Plot text, axis lines and ticks are black and the plot area is
+  framed, for good contrast when the figure is reduced, e.g. in slides.
+  The camera button in the plot toolbar saves a PNG at twice the on-screen
+  resolution. Font settings are remembered with the other settings.
 - **Rendering** (under *Show*): *Auto* draws with SVG up to 15 000 plotted
   points and with WebGL above that; *SVG* or *WebGL* can be forced. SVG is the
   most robust. With WebGL, some browser/GPU combinations used to make all
