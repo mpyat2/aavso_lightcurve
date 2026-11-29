@@ -150,8 +150,10 @@ Free plan, no server to maintain:
    are added to the status line and to the CSV file name.
 5. Click **Load**. Data are downloaded page by page (10 000 observations
    per request by default) with a progress counter, and the plot is updated
-   as pages arrive. **Stop** cancels the download and keeps what has been
-   received.
+   as pages arrive; while this goes on, a blue note with a progress bar above
+   the plot says that the plot is still incomplete. **Stop** cancels the
+   download and keeps what has been received; a yellow note then says that
+   only part of the data is shown (the same after a download error).
 
 ### Plot
 
@@ -236,8 +238,10 @@ Switch **X axis** from *Time (JD)* to *Phase*.
   −0.5 … 1, or 0 … 1.
 - The hover box shows the phase, cycle number (E-number), JD and the other
   observation details.
-- If the period or epoch is missing or invalid, the time plot is shown and
-  the hint asks for the values.
+- If the period or epoch is missing or invalid (e.g. a non-periodic star
+  without a period in VSX), the time plot is shown instead; a highlighted note
+  above the plot says why, and the empty fields are outlined in orange. The
+  phase curve appears as soon as both values are entered.
 
 ### Saved settings
 

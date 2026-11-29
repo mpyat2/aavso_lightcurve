@@ -39,6 +39,16 @@
   #status.err { color:#b00020; }
   #info { font-size:13px; padding:4px 6px 8px; color:var(--muted); }
   #info b { color:var(--text); }
+  .warn { background:#fff4dc; border:1px solid #e9a23b; color:#6b4300; border-radius:5px; padding:6px 8px; }
+  #phaseHint.warn { margin-top:6px; }
+  #plotNote { margin:0 6px 6px; font-size:13px; }
+  #plotNote:empty { display:none; }
+  .infonote { background:#e9f2fd; border:1px solid #8fb4e6; color:#143e6e; border-radius:5px; padding:6px 8px; }
+  #loadNote { margin:0 6px 6px; font-size:13px; }
+  #loadNote:empty { display:none; }
+  #loadNote .bar { height:4px; background:#c9dcf5; border-radius:2px; margin-top:5px; overflow:hidden; }
+  #loadNote .bar span { display:block; height:100%; background:#2b5fab; }
+  input.missing { border-color:#e08a00; background:#fff8ec; box-shadow:0 0 0 1px #e08a00 inset; }
   #plot { flex:1; min-height:300px; }
   details { margin-top:12px; }
   summary { cursor:pointer; font-weight:600; }
@@ -190,6 +200,8 @@
   </aside>
   <section>
     <div id="info">Введіть назву зорі й натисніть «Завантажити».</div>
+    <div id="loadNote"></div>
+    <div id="plotNote" class="warn"></div>
     <div id="plot"></div>
   </section>
 </main>
@@ -378,8 +390,13 @@ function fillEphemerisFromVsx(onlyMissing = false) {
     for (const o of obs) if (!o.fainter && (!best || o.mag < best.mag)) best = o;
     if (best) { E = tOf(best); src = "VSX (P); E = найяскравіше спостереження"; }
   }
-  if (isFinite(P) && !(onlyMissing && $("period").value)) $("period").value = P;
-  if (isFinite(E) && !(onlyMissing && $("epoch").value)) $("epoch").value = E;
+  if (onlyMissing) {            // keep values already in the fields (e.g. from the page address)
+    if (isFinite(P) && !$("period").value) $("period").value = P;
+    if (isFinite(E) && !$("epoch").value) $("epoch").value = E;
+  } else {                      // new star: take VSX values, clear what VSX does not have
+    $("period").value = isFinite(P) ? P : "";
+    $("epoch").value = isFinite(E) ? E : "";
+  }
   phaseStar = starMeta ? starMeta.name : null;
   updatePhaseHint(isFinite(P) ? src : null);
 }
@@ -397,6 +414,55 @@ function updatePhaseHint(src) {
     h += "\nЕпохи у VSX зазвичай наведено в HJD: для точного згортання увімкніть HJD.";
   $("phaseHint").textContent = h;
   $("phaseHint").style.whiteSpace = "pre-line";
+  updatePhaseWarning();
+}
+
+// "Phase" is selected but the period/epoch are missing or invalid: the plot
+// falls back to time, so say so clearly and mark the fields to fill in.
+function updatePhaseWarning() {
+  const { P, E } = getEphemeris();
+  const want = xMode() === "phase";
+  const badP = want && !(isFinite(P) && P > 0), badE = want && !isFinite(E);
+  $("period").classList.toggle("missing", badP);
+  $("epoch").classList.toggle("missing", badE);
+  $("phaseHint").classList.toggle("warn", badP || badE);
+  let note = "";
+  if ((badP || badE) && obs.length) {
+    const what = badP && badE ? "не задано період і епоху" : badP ? "не задано період (> 0)" : "не задано епоху";
+    note = `Фазову криву не побудовано: ${what}. Показано криву за часом.`;
+    if (badP && starMeta && !starMeta.period) note += " У VSX немає періоду для цієї зорі — введіть його в лівій панелі.";
+  }
+  if ($("plotNote").textContent !== note) {
+    $("plotNote").textContent = note;
+    refitPlot();
+  }
+}
+
+// Notes above the plot take vertical space: let the plot re-fit its container.
+function refitPlot() {
+  if ($("plot").data) Plotly.Plots.resize("plot").then(placeLegend);
+}
+
+// Note above the plot while data are still arriving (blue, with progress bar),
+// or when the plot shows only part of the data after Stop or an error (yellow).
+function setLoadNote(kind, n, total) {
+  const el = $("loadNote"), wasShown = el.textContent !== "";
+  const of = total != null ? ` з ${total}` : "";
+  if (!kind || !n) { el.textContent = ""; el.className = ""; }
+  else if (kind === "loading") {
+    el.className = "infonote";
+    el.textContent = `Завантаження триває: отримано ${n}${of} спостережень. Графік неповний.`;
+    if (total) {
+      const bar = document.createElement("div"); bar.className = "bar";
+      const fill = document.createElement("span"); fill.style.width = Math.min(100, 100 * n / total).toFixed(1) + "%";
+      bar.appendChild(fill); el.appendChild(bar);
+    }
+  } else {
+    el.className = "warn";
+    el.textContent = `Показано не всі дані: ${n}${of} спостережень — ` +
+      (kind === "stopped" ? "завантаження зупинено." : "помилка під час завантаження.");
+  }
+  if (wasShown !== (el.textContent !== "")) refitPlot();
 }
 
 document.querySelectorAll("input[name=xmode]").forEach(r => r.onchange = () => { updatePhaseHint(); obs.length && plot(); });
@@ -668,8 +734,10 @@ async function load() {
   loadedObsCodes = obsCodes;
 
   abortCtl = new AbortController();
+  let total = null;
   $("load").disabled = true; $("stop").disabled = false; $("csv").disabled = true;
   obs = []; starMeta = null;
+  setLoadNote(null);
   Plotly.purge("plot");
 
   try {
@@ -701,7 +769,7 @@ async function load() {
     if (obsCodes.length) params.obscode = obsCodes.join(",");
     if (isFinite(minjd)) { params.fromjd = minjd; params.tojd = maxjd; }
 
-    let total = null;
+    total = null;
     for (let page = 1; page <= 10000; page++) {
       setStatus(`Завантаження: сторінка ${page}, отримано ${obs.length}` + (total != null ? ` з ${total}` : "") + "…");
       const doc = await fetchXml({ ...params, page });
@@ -713,8 +781,10 @@ async function load() {
       if (!chunk.length) break;
       obs.push(...chunk);
       if (cnt === "" || (total != null && obs.length >= total)) break;
+      setLoadNote("loading", obs.length, total);
       if (page === 1 || page % 3 === 0) plot();
     }
+    setLoadNote(null);
     if (newStar && !getEphemeris().ok) fillEphemerisFromVsx(true);   // epoch fallback needs data
     updateHjdHint();
 
@@ -728,10 +798,10 @@ async function load() {
   } catch (e) {
     if (e.name === "AbortError") {
       setStatus(`Зупинено. Отримано ${obs.length} спостережень.`);
-      if (obs.length) { $("csv").disabled = false; plot(); }
+      if (obs.length) { $("csv").disabled = false; setLoadNote("stopped", obs.length, total); plot(); }
     } else {
       setStatus(e.message, true);
-      if (obs.length) plot();
+      if (obs.length) { setLoadNote("error", obs.length, total); plot(); }
     }
   } finally {
     $("load").disabled = false; $("stop").disabled = true;
@@ -827,6 +897,7 @@ function plot() {
     });
   }
 
+  updatePhaseWarning();
   const name = starMeta ? starMeta.name : "";
   const title = phaseMode ? `${name}  ·  P = ${eph.P} d, E = ${hjdOn ? "HJD" : "JD"} ${eph.E}` : name;
   const xaxis = phaseMode
