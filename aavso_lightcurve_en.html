@@ -175,6 +175,7 @@
         <button type="button" id="stop" disabled>Stop</button>
         <button type="button" id="csv" disabled>Save CSV</button>
         <button type="button" id="share" title="Copy a link with the current settings">Link</button>
+        <button type="button" id="copyImg" disabled title="Copy the plot as a PNG image to the clipboard">Copy plot</button>
         <button type="button" id="resetSettings" title="Forget the saved settings and restore the defaults">Reset</button>
       </div>
       <div id="status"></div>
@@ -915,6 +916,7 @@ function plot() {
   }
 
   updatePhaseWarning();
+  $("copyImg").disabled = !obs.length;
   const name = starMeta ? starMeta.name : "";
   const title = phaseMode ? `${name}  ·  P = ${eph.P} d, E = ${hjdOn ? "HJD" : "JD"} ${eph.E}` : name;
   const xaxis = phaseMode
@@ -944,7 +946,9 @@ function plot() {
     uirevision: `${name}|${phaseMode}|${phaseMode ? phStart : jdOff}`,
   }, { responsive: true, displaylogo: false,
        // PNG export at double resolution, so text stays sharp in slides/papers
-       toImageButtonOptions: { filename: (name || "lightcurve").replace(/\s+/g, "_") + (phaseMode ? "_phase" : ""), scale: 2 } })
+       toImageButtonOptions: { filename: (name || "lightcurve").replace(/\s+/g, "_") + (phaseMode ? "_phase" : ""), scale: 2 },
+       modeBarButtonsToAdd: [{ name: "copyImage", title: "Copy image to clipboard",
+                               icon: COPY_ICON, click: () => copyPlotImage() }] })
     .then(placeLegend);
 }
 
@@ -1080,6 +1084,32 @@ function shareUrl() {
   P.set("load", "1");
   return location.href.split(/[?#]/)[0] + "?" + P.toString().replace(/%2C/gi, ",");
 }
+// ---------- Copy the plot image to the clipboard ----------
+// PNG at twice the on-screen size (like the camera button). Browsers allow
+// writing images to the clipboard only on secure (https) pages.
+const COPY_ICON = { width: 24, height: 24,
+  path: "M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z" };
+async function copyPlotImage() {
+  const gd = $("plot");
+  if (!gd.data || !gd.data.length) return;
+  if (!window.isSecureContext || !navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) {
+    setStatus("This browser does not allow copying images on this page (https is required). " +
+              "Save a PNG with the camera button in the plot toolbar.", true);
+    return;
+  }
+  const png = Plotly.toImage(gd, { format: "png", width: gd.clientWidth, height: gd.clientHeight, scale: 2 })
+    .then(url => fetch(url)).then(r => r.blob());
+  try {
+    // A promise inside ClipboardItem keeps the user gesture valid (needed by Safari).
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    setStatus("Plot copied to the clipboard (PNG, double resolution).");
+  } catch (e) {
+    setStatus("Could not copy the plot: " + (e && e.message ? e.message : e) +
+              "\nSave a PNG with the camera button in the plot toolbar.", true);
+  }
+}
+$("copyImg").onclick = copyPlotImage;
+
 $("share").onclick = async () => {
   const url = shareUrl();
   try { await navigator.clipboard.writeText(url); setStatus("Link copied:\n" + url); }

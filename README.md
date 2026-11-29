@@ -178,7 +178,11 @@ Free plan, no server to maintain:
   bold. Plot text, axis lines and ticks are black and the plot area is
   framed, for good contrast when the figure is reduced, e.g. in slides.
   The camera button in the plot toolbar saves a PNG at twice the on-screen
-  resolution. Font settings are remembered with the other settings.
+  resolution. **Copy plot** (under *Load*) or the copy button in the plot
+  toolbar puts the same PNG on the clipboard, ready to paste into
+  PowerPoint, Word, etc. Browsers allow this only on https pages (e.g.
+  GitHub Pages); on plain-http hosts the page says so and suggests saving the
+  PNG instead. Font settings are remembered with the other settings.
 - **Rendering** (under *Show*): *Auto* draws with SVG up to 15 000 plotted
   points and with WebGL above that; *SVG* or *WebGL* can be forced. SVG is the
   most robust. With WebGL, some browser/GPU combinations used to make all
