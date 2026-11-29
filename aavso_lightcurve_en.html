@@ -822,6 +822,23 @@ function showInfo() {
 }
 
 // ---------- Plot ----------
+// Observer comments can be very long (e.g. URL-encoded JSON from photometry
+// software). For the hover box: decode %XX if present, escape HTML, and keep
+// at most 2 lines of 60 characters. The CSV export keeps the full comment.
+const COMMENT_LINE = 60, COMMENT_LINES = 2;
+function hoverComment(o) {
+  if (o.hoverComment !== undefined) return o.hoverComment;
+  let c = (o.comment || "").trim();
+  if (/%[0-9A-Fa-f]{2}/.test(c)) { try { c = decodeURIComponent(c.replace(/\+/g, " ")); } catch {} }
+  c = c.replace(/\s+/g, " ");
+  const max = COMMENT_LINE * COMMENT_LINES, cut = c.length > max;
+  if (cut) c = c.slice(0, max - 1);
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const lines = [];
+  for (let i = 0; i < c.length; i += COMMENT_LINE) lines.push(esc(c.slice(i, i + COMMENT_LINE)));
+  return (o.hoverComment = lines.join("<br>") + (cut ? "…" : ""));
+}
+
 function plot() {
   const showFt = $("optFainter").checked, showDisc = $("optDiscrepant").checked, showErr = $("optErr").checked;
   const eph = getEphemeris();
@@ -886,7 +903,7 @@ function plot() {
         symbol: g.fainter ? "triangle-down-open" : (g.disc ? "x" : "circle"),
         color, opacity: g.fainter || g.disc ? 0.55 : 0.85,
       },
-      customdata: e.map(q => [jdToISO(q.p.jd), q.p.by, q.p.err ? "±" + q.p.err : "", q.p.obsType, q.p.comment,
+      customdata: e.map(q => [jdToISO(q.p.jd), q.p.by, q.p.err ? "±" + q.p.err : "", q.p.obsType, hoverComment(q.p),
                               q.p.jd.toFixed(5), q.cyc ?? "", hjdOn ? tOf(q.p).toFixed(5) : ""]),
       hovertemplate:
         (phaseMode ? "φ %{x:.4f} (E%{customdata[6]})<br>JD %{customdata[5]}<br>" + (hjdOn ? "HJD %{customdata[7]}<br>" : "")

@@ -164,7 +164,9 @@ Free plan, no server to maintain:
   decimals as the zoom level needs (from whole days down to 10⁻⁶ d,
   ≈0.1 s). Hover boxes always show the full JD/HJD.
 - Hovering a point shows JD, calendar date, magnitude ± uncertainty,
-  observer code, observation type and comment.
+  observer code, observation type and comment. Long comments (e.g.
+  URL-encoded data from photometry software) are decoded and shortened to two
+  lines of 60 characters; the CSV export keeps them in full.
 - Display options (applied instantly, no reload):
   - **Fainter-than**: upper limits, drawn as open ▼ triangles;
   - **Discrepant**: observations with validation flag `D` or `T`, drawn as ×
