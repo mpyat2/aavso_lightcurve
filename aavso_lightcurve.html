@@ -16,7 +16,8 @@
   aside { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px; display:flex; flex-direction:column; min-width:0; }
   label { display:block; font-weight:600; margin:10px 0 4px; }
-  input[type=text], input[type=number] { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:5px; font:inherit; }
+  input[type=text], input[type=number], input[type=date] { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:5px; font:inherit; }
+  input[type=date] { margin-top:4px; padding:4px 8px; }
   .row { display:flex; gap:8px; }
   .row > div { flex:1; min-width:0; }
   .hint { color:var(--muted); font-size:12px; min-height:16px; }
@@ -69,11 +70,13 @@
         <div>
           <label for="minjd">Minimum JD</label>
           <input type="number" id="minjd" step="any" placeholder="усі">
+          <input type="date" id="mindateIn" title="Або дата початку (UT, з 0 h)">
           <div class="hint" id="mindate"></div>
         </div>
         <div>
           <label for="maxjd">Maximum JD</label>
           <input type="number" id="maxjd" step="any" placeholder="усі">
+          <input type="date" id="maxdateIn" title="Або дата кінця (UT, увесь день включно)">
           <div class="hint" id="maxdate"></div>
         </div>
       </div>
@@ -347,14 +350,30 @@ const apiReady = chooseApi();
 
 // JD <-> calendar date
 const jdNow = () => Date.now() / 86400000 + 2440587.5;
-const jdToISO = jd => {
-  const d = new Date((jd - 2440587.5) * 86400000);
+const jdToISO = jd => {   // rounded to the nearest minute
+  const d = new Date(Math.round((jd - 2440587.5) * 1440) * 60000);
   return isNaN(d) ? "" : d.toISOString().replace("T", " ").slice(0, 16) + " UT";
 };
+// Calendar dates (UT) as an alternative to JD. A start date means 0 h UT of
+// that day; an end date includes the whole day (24 h UT). JD and date fields
+// are kept in sync both ways; the hint under them shows the time of day (UT).
+const jdFromDate = (iso, endOfDay) => {
+  const ms = Date.parse(iso + "T00:00:00Z");
+  return isNaN(ms) ? NaN : ms / 86400000 + 2440587.5 + (endOfDay ? 1 : 0);
+};
+const dateFromJD = (jd, isEnd) => {   // isEnd: JD exactly at midnight belongs to the previous day
+  const d = new Date(((isEnd ? jd - 1e-7 : jd) - 2440587.5) * 86400000);
+  return isNaN(d) ? "" : d.toISOString().slice(0, 10);
+};
+const DATE_FIELDS = [["minjd", "mindateIn", "mindate", false], ["maxjd", "maxdateIn", "maxdate", true]];
 function showDates() {
-  for (const [inp, out] of [["minjd","mindate"],["maxjd","maxdate"]]) {
+  for (const [inp, dateIn, out, isEnd] of DATE_FIELDS) {
     const v = parseFloat($(inp).value);
-    $(out).textContent = isFinite(v) ? jdToISO(v) : "";
+    const d = isFinite(v) ? dateFromJD(v, isEnd) : "";
+    if ($(dateIn).value !== d) $(dateIn).value = d;
+    let time = isFinite(v) ? jdToISO(v).slice(11) : "";
+    if (isEnd && time.startsWith("00:00")) time = time.replace("00:00", "24:00");   // end of the shown day
+    $(out).textContent = time;
   }
 }
 // Range buttons: last N days up to now, or all data (0). The selected one is
@@ -373,6 +392,13 @@ function setRange(days) {
 }
 rangeButtons.forEach(b => b.onclick = () => setRange(+b.dataset.days));
 $("minjd").oninput = $("maxjd").oninput = () => { rangeButtons.forEach(b => b.classList.remove("sel")); showDates(); };
+for (const [inp, dateIn, , isEnd] of DATE_FIELDS)
+  $(dateIn).onchange = () => {
+    const v = $(dateIn).value ? jdFromDate($(dateIn).value, isEnd) : NaN;
+    $(inp).value = isFinite(v) ? String(v) : "";
+    rangeButtons.forEach(b => b.classList.remove("sel"));
+    showDates();
+  };
 setRange(DEFAULT_DAYS);
 
 ["optFainter", "optDiscrepant", "optErr", "render"].forEach(id => $(id).onchange = () => obs.length && plot());
@@ -1057,6 +1083,14 @@ function applyUrlParams() {
   if (P.has("days")) {
     const d = parseFloat(P.get("days"));
     if (isFinite(d) && d >= 0) setRange(d); else unknown.push(`days=${P.get("days")}`);
+  }
+  if (P.has("fromdate") || P.has("todate")) {
+    const from = jdFromDate(P.get("fromdate") || "", false), to = jdFromDate(P.get("todate") || "", true);
+    if (isFinite(from) && isFinite(to) && from < to) {
+      $("minjd").value = String(from); $("maxjd").value = String(to);
+      rangeButtons.forEach(b => b.classList.remove("sel"));
+      showDates();
+    } else unknown.push("fromdate/todate");
   }
   if (P.has("from") || P.has("to")) {
     const from = parseFloat(P.get("from")), to = parseFloat(P.get("to"));

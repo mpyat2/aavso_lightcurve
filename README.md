@@ -125,12 +125,15 @@ Free plan, no server to maintain:
    `V405 Dra`, or an AUID such as `000-BCP-220`. The star is looked up in
    VSX first; its name, AUID, variability type, period, spectral type and
    coordinates are shown above the plot.
-2. **Minimum JD / Maximum JD**: the time range. The calendar date (UT) is
-   shown under each field. By default the page opens with the **last 2
-   years**, so popular stars do not start with a very long download. The
-   quick buttons set the last 30 days, 1 year, 2 years or 10 years (the
-   selected one is highlighted); **All** clears both fields and downloads the
-   full history. Fill in both fields or leave both empty.
+2. **Minimum JD / Maximum JD**: the time range. Under each JD field there is
+   a **calendar date** field (UT) as an alternative: a start date means 0 h UT
+   of that day, an end date includes the whole day (24 h UT), so 2026-11-01 …
+   2026-11-30 covers all of November. JD and date fields update each other;
+   the time of day (UT) is shown below them. By default the page opens with
+   the **last 2 years**, so popular stars do not start with a very long
+   download. The quick buttons set the last 30 days, 1 year, 2 years or
+   10 years (the selected one is highlighted); **All** clears both fields and
+   downloads the full history. Fill in both fields or leave both empty.
 3. **Bands**: select one or more passbands. The list uses AID band codes
    with VStar's colours, e.g.:
 
@@ -280,6 +283,7 @@ https://mpyat2.github.io/aavso_lightcurve/aavso_lightcurve_en.html?star=V405+Dra
 | `star` | Star name or AUID; a space is written as `+` or `%20` |
 | `bands` | Band codes separated by commas, e.g. `Vis.,V,CV` (case and the trailing dot of `Vis.` are optional) |
 | `from`, `to` | JD range (both needed) |
+| `fromdate`, `todate` | Date range in UT, `YYYY-MM-DD` (both needed); the end date is included |
 | `days` | Last N days instead of `from`/`to`; `days=0` = all data |
 | `obscode` | Observer codes separated by commas |
 | `load=1` | Load the data as soon as the page opens |
