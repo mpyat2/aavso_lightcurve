@@ -125,6 +125,11 @@ Free plan, no server to maintain:
    `V405 Dra`, or an AUID such as `000-BCP-220`. The star is looked up in
    VSX first; its name, AUID, variability type, period, spectral type and
    coordinates are shown above the plot.
+   Below the field, **Recent:** lists the last 8 stars found in VSX (newest
+   first); clicking one loads it with the current bands and range, and the
+   same names are offered as suggestions while typing. **clear** empties the
+   list. It is kept in this browser separately from the other settings
+   (**Reset** does not clear it).
 2. **Minimum JD / Maximum JD**: the time range. Under each JD field there is
    a **calendar date** field (UT) as an alternative: a start date means 0 h UT
    of that day, an end date includes the whole day (24 h UT), so 2026-11-01 …

@@ -23,6 +23,11 @@
   .hint { color:var(--muted); font-size:12px; min-height:16px; }
   .bands { display:grid; grid-template-columns: 1fr 1fr; gap:2px 8px; max-height:260px; overflow:auto; border:1px solid var(--line); border-radius:5px; padding:6px; }
   .bands label { font-weight:400; margin:0; display:flex; align-items:center; gap:5px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .recent { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-top:5px; font-size:12px; color:var(--muted); }
+  .recent:empty { display:none; }
+  .recent button { font-size:12px; padding:2px 7px; border-radius:10px; background:#f1f4f8; }
+  .recent button:hover { border-color:var(--accent); color:var(--accent); }
+  .recent .clear { border:none; background:none; color:var(--muted); text-decoration:underline; padding:2px 3px; }
   .sw { width:10px; height:10px; border-radius:2px; flex:none; border:1px solid #0002; }
   .btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
   button { padding:6px 10px; border:1px solid var(--line); background:#fff; border-radius:5px; font:inherit; cursor:pointer; }
@@ -64,7 +69,9 @@
   <aside>
     <form id="form">
       <label for="star">Назва зорі (VSX)</label>
-      <input type="text" id="star" placeholder="напр. SS Cyg, R Leo, 000-BBC-193" value="SS Cyg" required>
+      <input type="text" id="star" placeholder="напр. SS Cyg, R Leo, 000-BBC-193" value="SS Cyg" required list="recentList" autocomplete="off">
+      <datalist id="recentList"></datalist>
+      <div class="recent" id="recent"></div>
 
       <div class="row">
         <div>
@@ -785,6 +792,7 @@ async function load() {
       spec: childText(vo, "SpectralType"), ra: childText(vo, "RA2000"), dec: childText(vo, "Declination2000"),
     };
     showInfo();
+    addRecentStar(starMeta.name);
     const newStar = phaseStar !== starMeta.name;
     if (newStar) {
       fillCoordsFromVsx();
@@ -840,6 +848,39 @@ async function load() {
     saveSettings();   // keeps the P/E and coordinates filled in from VSX
   }
 }
+
+// ---------- Recent stars ----------
+// The last few stars found in VSX (canonical VSX names), newest first.
+// Kept in this browser, separately from the other settings.
+const RECENT_KEY = "aavsoLcRecent", RECENT_MAX = 8;
+function getRecent() {
+  try { const a = JSON.parse(store.get(RECENT_KEY) || "[]"); return Array.isArray(a) ? a.filter(s => typeof s === "string") : []; }
+  catch { return []; }
+}
+function addRecentStar(name) {
+  if (!name) return;
+  const list = [name, ...getRecent().filter(s => s.toLowerCase() !== name.toLowerCase())].slice(0, RECENT_MAX);
+  store.set(RECENT_KEY, JSON.stringify(list));
+  renderRecent();
+}
+function renderRecent() {
+  const list = getRecent(), box = $("recent"), dl = $("recentList");
+  box.textContent = ""; dl.textContent = "";
+  for (const s of list) { const o = document.createElement("option"); o.value = s; dl.appendChild(o); }
+  if (!list.length) return;
+  box.appendChild(document.createTextNode("Останні:"));
+  for (const s of list) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = s; btn.title = `Завантажити ${s}`;
+    btn.onclick = () => { if ($("load").disabled) return; $("star").value = s; saveSoon(); load(); };
+    box.appendChild(btn);
+  }
+  const clr = document.createElement("button");
+  clr.type = "button"; clr.className = "clear"; clr.textContent = "очистити"; clr.title = "Очистити список останніх зір";
+  clr.onclick = () => { store.set(RECENT_KEY, null); renderRecent(); };
+  box.appendChild(clr);
+}
+renderRecent();
 
 function showInfo() {
   const m = starMeta;
