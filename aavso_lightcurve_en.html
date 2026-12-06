@@ -120,6 +120,11 @@
         <div style="flex:none;font-size:13px;width:44px;text-align:right" id="fontsizeVal">13 px</div>
       </div>
       <div class="opts"><label><input type="checkbox" id="optBold"> Bold</label></div>
+      <div class="row" style="align-items:center;margin-top:2px">
+        <div style="flex:none;font-size:13px">Point size</div>
+        <div><input type="range" id="markersize" min="2" max="14" step="1" value="5" style="width:100%"></div>
+        <div style="flex:none;font-size:13px;width:44px;text-align:right" id="markersizeVal">5 px</div>
+      </div>
 
       <label>X axis</label>
       <div class="seg">
@@ -897,10 +902,11 @@ function plot() {
     }
     traces.push({
       type: useGL ? "scattergl" : "scatter", mode: "markers", name: `${key} (${g.pts.length})`, legendgroup: key,
+      meta: { fainter: g.fainter },
       x: e.map(q => q.x), y: e.map(q => q.p.mag),
       error_y: hasErr && !useGL ? { type: "data", array: e.map(q => q.p.err), visible: true, thickness: 1, width: 0, color } : undefined,
       marker: {
-        size: g.fainter ? 7 : 5,
+        size: markerSize(g.fainter),
         symbol: g.fainter ? "triangle-down-open" : (g.disc ? "x" : "circle"),
         color, opacity: g.fainter || g.disc ? 0.55 : 0.85,
       },
@@ -990,6 +996,17 @@ async function placeLegend() {
 }
 let legendTimer = null;
 window.addEventListener("resize", () => { clearTimeout(legendTimer); legendTimer = setTimeout(placeLegend, 250); });
+
+// Data point size; fainter-than triangles are drawn 2 px larger, as before.
+const markerSize = fainter => +$("markersize").value + (fainter ? 2 : 0);
+$("markersize").oninput = () => {
+  $("markersizeVal").textContent = $("markersize").value + " px";
+  const gd = $("plot");
+  if (!gd.data) return;
+  const idx = [], sizes = [];
+  gd.data.forEach((tr, i) => { if (tr.mode === "markers") { idx.push(i); sizes.push(markerSize(tr.meta && tr.meta.fainter)); } });
+  if (idx.length) Plotly.restyle(gd, { "marker.size": sizes }, idx);
+};
 
 function updateFontLabel() { $("fontsizeVal").textContent = $("fontsize").value + " px"; }
 $("fontsize").oninput = $("optBold").onchange = () => {
@@ -1121,7 +1138,7 @@ $("share").onclick = async () => {
 // Parameters in the page address take priority over the saved values.
 const SETTINGS_KEY = "aavsoLcSettings";
 const CHECKS = { fainter: "optFainter", discrepant: "optDiscrepant", err: "optErr", hjd: "optHJD", reduced: "optReduced", bold: "optBold" };
-const FIELDS = { star: "star", obscodes: "obscodes", period: "period", epoch: "epoch", ra: "ra", dec: "dec", phrange: "phrange", pagesize: "pagesize", render: "render", fontsize: "fontsize" };
+const FIELDS = { star: "star", obscodes: "obscodes", period: "period", epoch: "epoch", ra: "ra", dec: "dec", phrange: "phrange", pagesize: "pagesize", render: "render", fontsize: "fontsize", markersize: "markersize" };
 let settingsReady = false;   // don't save while restoring
 
 function saveSettings() {
@@ -1155,6 +1172,7 @@ function restoreSettings() {
   if (typeof s.phaseStar === "string") phaseStar = s.phaseStar;   // P/E/RA/Dec belong to this star
   $("obscodes").oninput();
   updateFontLabel();
+  $("markersizeVal").textContent = $("markersize").value + " px";
   updatePhaseHint(); updateHjdHint();
 }
 

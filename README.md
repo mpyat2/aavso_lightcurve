@@ -183,6 +183,9 @@ Free plan, no server to maintain:
   PowerPoint, Word, etc. Browsers allow this only on https pages (e.g.
   GitHub Pages); on plain-http hosts the page says so and suggests saving the
   PNG instead. Font settings are remembered with the other settings.
+- **Point size** (under *Show*): a slider sets the size of the data points
+  (2–14 px, default 5); fainter-than triangles stay 2 px larger. The plot is
+  updated instantly and the size is remembered.
 - **Rendering** (under *Show*): *Auto* draws with SVG up to 15 000 plotted
   points and with WebGL above that; *SVG* or *WebGL* can be forced. SVG is the
   most robust. With WebGL, some browser/GPU combinations used to make all
