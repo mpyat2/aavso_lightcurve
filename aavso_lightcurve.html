@@ -59,6 +59,20 @@
   details { margin-top:12px; }
   summary { cursor:pointer; font-weight:600; }
 </style>
+<script>
+  // Visit statistics: GoatCounter (no cookies, no personal data).
+  // Count each page by its path only, without ?star=… parameters, and load
+  // the counter only for pages served over http(s): a local file is not
+  // counted and produces no console error.
+  window.goatcounter = { path: function () { return location.pathname; } };
+  if (/^https?:$/.test(location.protocol)) {
+    const gc = document.createElement("script");
+    gc.async = true;
+    gc.src = "https://gc.zgo.at/count.js";
+    gc.setAttribute("data-goatcounter", "https://mpyat2.goatcounter.com/count");
+    document.head.appendChild(gc);
+  }
+</script>
 </head>
 <body>
 <header>

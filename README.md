@@ -354,6 +354,16 @@ Only standardised magnitudes (`mtype=std`) are requested, as in VStar.
   `cdn.plot.ly`, which hosts the plotting library.
 - Python 3.7+ for `aavso_proxy.py` (no third-party packages).
 
+## Visit statistics
+
+The pages count visits with [GoatCounter](https://www.goatcounter.com/)
+(no cookies, no personal data stored). Only the page path is sent, without
+the `?star=…` parameters, so the stars people look at are not recorded. The
+counter is loaded only when a page is served over http(s); opening the HTML
+file from disk counts nothing, and GoatCounter itself ignores `localhost`.
+To use the pages without the counter, delete the `<script>` block marked
+"Visit statistics" at the end of `<head>`.
+
 ## Notes and limitations
 
 - Very long histories of popular stars (hundreds of thousands of
